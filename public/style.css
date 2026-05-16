@@ -167,6 +167,24 @@ body {
 #chat-form {
   display: flex;
   gap: 10px;
+  align-items: center;
+}
+
+.file-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f1f3f4;
+  color: #5f6368;
+  border-radius: 50%;
+  width: 45px;
+  height: 45px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.file-label:hover {
+  background-color: #e8eaed;
 }
 
 #message-input {

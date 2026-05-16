@@ -2,6 +2,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("chat-form");
   const input = document.getElementById("message-input");
   const messagesContainer = document.getElementById("chat-messages");
+  const fileInput = document.getElementById("file-input");
+  const fileNameDisplay = document.getElementById("file-name-display");
+
+  let selectedFile = null;
+
+  fileInput.addEventListener("change", (e) => {
+    if (e.target.files.length > 0) {
+      selectedFile = e.target.files[0];
+      fileNameDisplay.textContent = `Documento adjunto: ${selectedFile.name}`;
+      fileNameDisplay.style.display = "block";
+      // Opcionalmente podemos hacer que el mensaje no sea obligatorio si hay un archivo
+      input.removeAttribute("required");
+    } else {
+      selectedFile = null;
+      fileNameDisplay.style.display = "none";
+      input.setAttribute("required", "true");
+    }
+  });
 
   // Crea el indicador de "escribiendo..."
   const typingIndicator = document.createElement("div");
@@ -46,11 +64,41 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
 
     const message = input.value.trim();
-    if (!message) return;
+    if (!message && !selectedFile) return;
 
-    // Limpiar el input y añadir el mensaje del usuario
+    // Convertir el archivo a base64 si hay uno seleccionado
+    let filePayload = null;
+    if (selectedFile) {
+      try {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.onerror = (error) => reject(error);
+          reader.readAsDataURL(selectedFile);
+        });
+
+        filePayload = {
+          data: base64Data,
+          mimeType: selectedFile.type,
+        };
+      } catch (err) {
+        console.error("Error leyendo el archivo:", err);
+      }
+    }
+
+    // Limpiar el input y añadir el mensaje del usuario en la UI
     input.value = "";
-    addMessage(message, "user");
+    let userDisplayMsg = message;
+    if (selectedFile) {
+      userDisplayMsg += `<br><em>[📎 Archivo adjunto: ${selectedFile.name}]</em>`;
+      // Resetear archivo
+      fileInput.value = "";
+      selectedFile = null;
+      fileNameDisplay.style.display = "none";
+      input.setAttribute("required", "true");
+    }
+
+    addMessage(userDisplayMsg, "user", true);
 
     // Mostrar indicador de "escribiendo..."
     messagesContainer.appendChild(typingIndicator);
@@ -63,7 +111,10 @@ document.addEventListener("DOMContentLoaded", () => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({
+          message: message || "Analiza el documento adjunto.",
+          file: filePayload,
+        }),
       });
 
       const data = await response.json();

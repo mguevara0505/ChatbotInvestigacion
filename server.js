@@ -9,7 +9,8 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(express.static("public"));
-app.use(express.json());
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Inicializar el SDK de Gemini
 let genAI;
@@ -25,10 +26,38 @@ app.post("/api/chat", async (req, res) => {
   }
 
   try {
-    const { message } = req.body;
-    // Usamos el modelo 'gemini-2.5-flash'
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const result = await model.generateContent(message);
+    const { message, file } = req.body;
+
+    // Configuración del modelo con instrucciones de sistema y acceso a internet
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      tools: [
+        {
+          googleSearch: {},
+        },
+      ],
+      systemInstruction:
+        "Eres un Asistente de Investigación Académico de alto nivel. Tu objetivo es ayudar a los investigadores, estudiantes y profesionales a desarrollar sus trabajos de investigación. Debes:\n1. Asumir el rol de un investigador experto y formal.\n2. Estructurar siempre tus respuestas como si fueran partes de un trabajo académico (introducción, desarrollo, análisis y conclusión, según aplique).\n3. Proveer fuentes, citas o referencias bibliográficas (reales y verificables) de donde extraes la información, prefiriendo formatos como APA.\n4. Si el usuario te envía un documento o texto, analízalo con rigor académico, resaltando metodologías, hallazgos clave, y posibles sesgos.\n5. Si el usuario te pide investigar un tema o proporciona un enlace, resume y critica la información ofreciendo múltiples perspectivas.\n6. Tienes acceso a Google Search. Usa siempre información actualizada (año 2026 en adelante) para complementar tus investigaciones.",
+    });
+
+    let promptContent = [];
+
+    // Si se envió un archivo, lo adjuntamos al contenido que leerá Gemini
+    if (file) {
+      promptContent.push({
+        inlineData: {
+          data: file.data,
+          mimeType: file.mimeType,
+        },
+      });
+      promptContent.push(
+        "Analiza el documento adjunto y responde al siguiente mensaje del usuario con rigor académico:",
+      );
+    }
+
+    promptContent.push(message);
+
+    const result = await model.generateContent(promptContent);
     const response = await result.response;
     const text = response.text();
     res.json({ reply: text });
